@@ -868,6 +868,28 @@ async function swirl(L) {
 }
 
 /* M05_02_1 현금 → M05_02_2 주식 → M05_02_3 채권 (같은 그래프 연출) → 다시 투자하러 가기 */
+/* 그래프 효과음: 선이 그려지는 동안 오르면 올라가는 음, 내리면 떨어지는 음, 그대로면 고른 음 → 끝점에서 마무리 음 */
+const GRAPH_DIR = { cash: 0, stock: -1, bond: -1 };   // 부정: 현금 0% 유지 / 주식 -25% 하락 / 채권 -12.5% 하락
+let GRAPH_NODES = [];
+function graphStop() { const c = window.getAC && window.getAC(); GRAPH_NODES.forEach(([o, g]) => { try { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(.0001, t, .015); o.stop(t + .08); } catch (e) {} }); GRAPH_NODES = []; }
+function graphSfx(dir, dur) {
+  const c = window.getAC && window.getAC(); if (!c) return;
+  const t0 = c.currentTime, f0 = dir > 0 ? 330 : dir < 0 ? 760 : 520, f1 = dir > 0 ? 880 : dir < 0 ? 300 : 520;
+  const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle';
+  o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  if (!dir) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 7; lg.gain.value = 6; l.connect(lg).connect(o.frequency); l.start(t0); l.stop(t0 + dur + .05); }
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.07, t0 + .08); g.gain.setValueAtTime(.07, t0 + dur - .12); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g).connect(c.destination); o.start(t0); o.stop(t0 + dur + .05); GRAPH_NODES.push([o, g]);
+}
+function graphEndSfx(dir) {
+  const c = window.getAC && window.getAC(); if (!c) return;
+  const notes = dir > 0 ? [784, 1046.5] : dir < 0 ? [392, 293.7] : [659.3, 659.3];
+  notes.forEach((f, i) => {
+    const t = c.currentTime + i * .12, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .32);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + .35); GRAPH_NODES.push([o, g]);
+  });
+}
 function chartScreen(sid, next, prev, isLast) {
   return {
     sids: [sid],
@@ -883,6 +905,10 @@ function chartScreen(sid, next, prev, isLast) {
       play(L, 'dotStart', 'pop', 880);
       wipe(L, 'area', 1000, 1150);
       wipe(L, 'line', 1000, 1150);
+      if (!RM) {   // 화면을 넘기기 시작하면 예약된 소리 취소 + 울리던 소리도 바로 멈춤
+        const g1 = T(L, () => graphSfx(GRAPH_DIR[sid], 1.15), 1000), g2 = T(L, () => graphEndSfx(GRAPH_DIR[sid]), 2080);
+        const ex = L.onExit; L.onExit = () => { clearTimeout(g1); clearTimeout(g2); graphStop(); ex && ex(); };
+      }
       after(play(L, 'dotEnd', 'pop', 2080), () => idle(L, 'dotEnd', 'pulse'));
       play(L, 'pctVal', 'pop', 2200, { duration: 650 });
       type(L, 'pctLbl', 2500, 1, 50);
