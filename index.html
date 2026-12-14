@@ -999,10 +999,10 @@
   /* 단계 화면은 stage_*.html 파일로 나눠 둠 (깃허브 업로드 25MB 제한) — 미리 받아 두고, 없으면 그 자리에서 받기 */
   const STAGE_CACHE = {};
   const STAGE_IDS = ['m02', 'm03neg', 'm03pos', 'm46pos', 'm46neg', 'bal', 'ss'];
-  (async () => { for (const id of STAGE_IDS) { try { const r = await fetch('stage_' + id + '.html'); if (r.ok) STAGE_CACHE[id] = await r.text(); } catch (e) {} } })();
+  (async () => { for (const id of STAGE_IDS) { try { const r = await fetch('stage_' + id + '.html', { cache: 'no-cache' }); /* 깃허브에 새로 올린 파일을 항상 받아옴 */ if (r.ok) STAGE_CACHE[id] = await r.text(); } catch (e) {} } })();
   function stageHtml(id) {
     if (STAGE_CACHE[id]) return STAGE_CACHE[id];
-    const x = new XMLHttpRequest(); x.open('GET', 'stage_' + id + '.html', false); x.overrideMimeType('text/html; charset=utf-8'); x.send();
+    const x = new XMLHttpRequest(); x.open('GET', 'stage_' + id + '.html?t=' + Date.now(), false); x.overrideMimeType('text/html; charset=utf-8'); x.send();
     return (STAGE_CACHE[id] = x.responseText);
   }
   function sendBgmState() { if (stageFrame) stageFrame.contentWindow.postMessage({ type: 'hostBgm', on: bgmOn }, '*'); }
